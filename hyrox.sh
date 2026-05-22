@@ -1,27 +1,44 @@
 #!/usr/bin/env bash
 
-URL="https://hyrox.com/event/hyrox-rotterdam/"
+CITIES=("dusseldorf" "utrecht" "gent")
 PHRASE="Ticket sales start soon!"
+NTFY_TOPIC="HyroxTickets"
 
-HTML=$(curl -fsSL --max-time 20 --connect-timeout 10 \
-	-H "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0 Safari/537.36" \
-	"$URL"
-)
+RESULTS=()
+HAS_AVAILABLE=false
 
-CURL_STATUS=$?
+for CITY in "${CITIES[@]}"; do
+	URL="https://hyrox.com/event/hyrox-${CITY}/"
 
-if [ $CURL_STATUS -ne 0 ] || [ -z "$HTML" ]; then
-	# do something to show error
-	exit 2
+	HTTP_CODE=$(curl -o /tmp/hyrox_html -w "%{http_code}" -sSL --max-time 20 --connect-timeout 10 \
+		-H "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0 Safari/537.36" \
+		"$URL"
+	)
+
+	LABEL="$(tr '[:lower:]' '[:upper:]' <<< "${CITY:0:1}")${CITY:1}"
+
+	if [ "$HTTP_CODE" = "404" ]; then
+		RESULTS+=("**${LABEL}**: no known event")
+	elif [ "$HTTP_CODE" = "200" ]; then
+		HTML=$(cat /tmp/hyrox_html)
+		if echo "$HTML" | grep -qi "$PHRASE"; then
+			RESULTS+=("**${LABEL}** tickets not available")
+		else
+			RESULTS+=("**${LABEL}** tickets available!")
+			HAS_AVAILABLE=true
+		fi
+	fi
+	# other HTTP errors: skip this city
+done
+
+if [ ${#RESULTS[@]} -eq 0 ]; then
+	exit 0
 fi
 
-if echo "$HTML" | grep -qi "$PHRASE"; then
-	# do nothing, the tickets are still not on sale
-	# echo "still nothing..."
-	curl -H "Tags: -1" -d "Rotterdam tickets still not available" ntfy.sh/HyroxTickets
-	exit 0
+MESSAGE=$(printf '%s\n' "${RESULTS[@]}")
+
+if $HAS_AVAILABLE; then
+	curl -H "Tags: loudspeaker" -H "Markdown: yes" -d "$MESSAGE" "ntfy.sh/${NTFY_TOPIC}"
 else
-	# do something!
-	curl -H "Tags: loudspeaker" -d "Rotterdam tickets might be available!" ntfy.sh/HyroxTickets
-	exit 0
+	curl -H "Tags: -1" -H "Markdown: yes" -d "$MESSAGE" "ntfy.sh/${NTFY_TOPIC}"
 fi
