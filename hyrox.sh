@@ -11,6 +11,7 @@ for CITY in "${CITIES[@]}"; do
 	URL="https://hyrox.com/event/hyrox-${CITY}/"
 
 	HTTP_CODE=$(curl -o /tmp/hyrox_html -w "%{http_code}" -sSL --max-time 20 --connect-timeout 10 \
+		--retry 4 --retry-max-time 120 \
 		-H "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0 Safari/537.36" \
 		"$URL"
 	)
@@ -29,6 +30,7 @@ for CITY in "${CITIES[@]}"; do
 		fi
 	fi
 	# other HTTP errors: skip this city
+	sleep 5	
 done
 
 if [ ${#RESULTS[@]} -eq 0 ]; then
