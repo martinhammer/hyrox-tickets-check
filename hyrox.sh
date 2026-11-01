@@ -40,7 +40,7 @@ fi
 MESSAGE=$(printf '%s\n' "${RESULTS[@]}")
 
 if $HAS_AVAILABLE; then
-	curl -H "Tags: loudspeaker" -H "Markdown: yes" -d "$MESSAGE" "ntfy.sh/${NTFY_TOPIC}"
+	curl -fsS -H "Tags: loudspeaker" -H "Markdown: yes" -d "$MESSAGE" "ntfy.sh/${NTFY_TOPIC}"
 else
-	curl -H "Tags: -1" -H "Markdown: yes" -d "$MESSAGE" "ntfy.sh/${NTFY_TOPIC}"
+	curl -fsS -H "Tags: -1" -H "Markdown: yes" -d "$MESSAGE" "ntfy.sh/${NTFY_TOPIC}"
 fi
